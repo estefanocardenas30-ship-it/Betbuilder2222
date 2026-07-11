@@ -12,6 +12,7 @@ web/out/
 web/.env.local
 web/next-env.d.ts
 web/tsconfig.tsbuildinfo
+web/package-lock.json
 
 # Editor/OS
 .DS_Store
