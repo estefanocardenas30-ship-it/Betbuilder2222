@@ -1,0 +1,56 @@
+name: Data sync + recalibracion Dixon-Coles
+
+on:
+  schedule:
+    # Cada 6 horas en dias normales. Ajusta a cada 1-2 horas manualmente
+    # (o agrega un segundo schedule) en dias con partidos de tus ligas.
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      all_phases:
+        description: "Incluir ligas de Fase 2 (EPL, Libertadores)"
+        type: boolean
+        default: false
+      leagues:
+        description: "Slugs especificos separados por espacio (vacio = todas las activas)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: |
+            data-sync/requirements.txt
+            engine/requirements.txt
+
+      - name: Instalar dependencias
+        run: |
+          pip install -r data-sync/requirements.txt
+          pip install -r engine/requirements.txt
+
+      - name: Tests del motor Dixon-Coles
+        run: pytest engine/tests/ -q
+
+      - name: Ejecutar sync
+        run: |
+          ARGS=""
+          if [ "${{ inputs.all_phases }}" = "true" ]; then
+            ARGS="$ARGS --all-phases"
+          fi
+          if [ -n "${{ inputs.leagues }}" ]; then
+            ARGS="$ARGS --leagues ${{ inputs.leagues }}"
+          fi
+          python data-sync/sync.py $ARGS
